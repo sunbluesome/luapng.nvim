@@ -1,0 +1,248 @@
+*luapng.txt*  Render inline PNG images in Markdown
+
+Author:  haruki
+License: MIT
+
+==============================================================================
+CONTENTS                                                    *luapng-contents*
+
+  1. Introduction ........................... |luapng-introduction|
+  2. Requirements ........................... |luapng-requirements|
+  3. Setup .................................. |luapng-setup|
+  4. Configuration .......................... |luapng-configuration|
+  5. Commands ............................... |luapng-commands|
+  6. Viewer ................................. |luapng-viewer|
+  7. Docker / Container .................... |luapng-docker|
+  8. API .................................... |luapng-api|
+
+==============================================================================
+1. INTRODUCTION                                        *luapng-introduction*
+
+luapng renders inline PNG images in Markdown files inside Neovim. It detects
+`![alt](path.png)` references and displays the images below their reference
+lines using the Kitty Graphics Protocol.
+
+The plugin also provides an interactive floating-window image viewer with
+zoom, pan, and navigation between images in the source buffer.
+
+==============================================================================
+2. REQUIREMENTS                                        *luapng-requirements*
+
+  - Neovim >= 0.10
+  - A terminal with Kitty Graphics Protocol support:
+    Ghostty, Kitty, WezTerm, iTerm2, or cmux
+
+==============================================================================
+3. SETUP                                                    *luapng-setup*
+
+With lazy.nvim: >lua
+
+  {
+    "sunbluesome/luapng",
+    ft = { "markdown" },
+    cmd = {
+      "LuapngToggle",
+      "LuapngEnable",
+      "LuapngDisable",
+      "LuapngView",
+    },
+    keys = {
+      { "<leader>pi", "<cmd>LuapngToggle<cr>", ft = "markdown" },
+      { "<leader>pv", "<cmd>LuapngView<cr>",   ft = "markdown" },
+    },
+    opts = {},
+  }
+<
+
+==============================================================================
+4. CONFIGURATION                                    *luapng-configuration*
+
+                                                           *luapng.setup()*
+luapng.setup({opts})
+
+  Call this in your config to initialize the plugin. All fields are optional.
+
+  Default values: >lua
+
+    require("luapng").setup({
+      max_width = 80,
+      max_height = 40,
+      auto_render = true,
+      filetypes = { "markdown" },
+      debounce_ms = 300,
+      terminal = nil,
+    })
+<
+
+  Options:
+
+  max_width        (number, default: 80)
+    Maximum display width in terminal columns. Set to 0 to use the
+    current window width.
+
+  max_height       (number, default: 40)
+    Maximum display height in terminal rows. Set to 0 for unlimited.
+
+  auto_render      (boolean, default: true)
+    Automatically enable rendering on matching filetypes.
+
+  filetypes        (string[], default: { "markdown" })
+    Filetypes to activate on.
+
+  debounce_ms      (number, default: 300)
+    Debounce delay in ms for re-rendering after text changes.
+
+  terminal         (string|nil, default: nil)           *luapng-terminal*
+    Override terminal emulator detection. Useful inside Docker or
+    DevContainers where environment variables like `TERM_PROGRAM` are
+    not forwarded. Valid values: "ghostty", "kitty", "wezterm",
+    "iterm", "cmux".
+    When nil, detection uses environment variables automatically.
+
+==============================================================================
+5. COMMANDS                                              *luapng-commands*
+
+                                                        *:LuapngToggle*
+:LuapngToggle
+  Toggle inline PNG rendering globally.
+
+                                                        *:LuapngEnable*
+:LuapngEnable
+  Enable inline PNG rendering globally.
+
+                                                       *:LuapngDisable*
+:LuapngDisable
+  Disable inline PNG rendering globally.
+
+                                                          *:LuapngView*
+:LuapngView [path]
+  Open the floating image viewer.
+
+  Without arguments, detects the PNG image near the cursor.
+  With a path argument, opens that specific file.
+
+  See |luapng-viewer| for controls.
+
+                                                          *:LuapngTest*
+:LuapngTest <path>
+  Diagnostic command. Tests Kitty Graphics Protocol by transmitting and
+  displaying the given PNG file. Reports the detected protocol.
+
+==============================================================================
+6. VIEWER                                                *luapng-viewer*
+
+The image viewer opens in a centered floating window at 80% of editor size.
+
+Keymaps:
+
+  `q` or `Esc`    Close viewer
+  `+` or `=`      Zoom in (1.5x)
+  `-`             Zoom out (1.5x)
+  `h`             Pan left
+  `l`             Pan right
+  `j`             Pan down
+  `k`             Pan up
+  `H`             Previous image in source buffer
+  `L`             Next image in source buffer
+  `f` or `0`      Fit to window (reset zoom)
+
+Zoom range is 1x to 16x. Panning moves 25% of the current viewport per
+keystroke. Image navigation wraps around.
+
+==============================================================================
+7. DOCKER / CONTAINER                                      *luapng-docker*
+
+Inside containers (Docker, Podman, DevContainers), the host terminal
+cannot access container filesystem paths. luapng automatically detects
+containers and switches to direct (inline) image transmission.
+
+Detection is automatic for Docker (`/.dockerenv`) and Podman
+(`/run/.containerenv`). For other container runtimes, set: >bash
+
+  export LUAPNG_DIRECT_TRANSMIT=1
+<
+
+Or call explicitly in your config: >lua
+
+  require("luapng.kitty").set_direct_transmit(true)
+<
+
+Terminal detection ~
+
+The host terminal must be identified for Kitty Graphics Protocol
+support. Inside containers, environment variables like `TERM_PROGRAM`
+may not be forwarded. Use the |luapng-terminal| config option: >lua
+
+  require("luapng").setup({ terminal = "ghostty" })
+<
+
+Alternatively, forward the relevant env vars in your container config.
+See |ipynvim-docker| for devcontainer.json and docker-compose.yml
+examples.
+
+==============================================================================
+8. API                                                      *luapng-api*
+
+Main module: `require("luapng")`
+
+luapng.setup({opts})             Initialize with configuration.
+luapng.toggle()                  Toggle plugin globally.
+luapng.enable()                  Enable plugin globally.
+luapng.disable()                 Disable plugin globally.
+luapng.enable_buffer({bufnr})    Enable for a specific buffer.
+luapng.disable_buffer({bufnr})   Disable for a specific buffer.
+
+Viewer: `require("luapng.viewer")`
+
+viewer.open({path}, {src_bufnr})   Open viewer for a PNG file.
+viewer.close()                     Close the viewer.
+viewer.zoom_in()                   Zoom in.
+viewer.zoom_out()                  Zoom out.
+viewer.pan({dx}, {dy})             Pan viewport.
+viewer.fit()                       Reset to fit-to-window.
+viewer.next_image()                Show next image from source buffer.
+viewer.prev_image()                Show previous image from source buffer.
+
+Kitty protocol (used by luapng, mathpng, and ipynvim):
+
+  `require("luapng.kitty")`
+
+  Protocol detection:
+
+  kitty.detect_protocol()            Detect terminal support.
+  kitty.terminal()                   Return detected terminal name.
+  kitty.set_terminal({name})         Force-set terminal type.
+
+  Image transmission:
+
+  kitty.transmit({id}, {path})       Transmit via file path (host only).
+  kitty.transmit_direct({id}, {data})  Transmit via inline base64.
+  kitty.smart_transmit({id}, {path})   Auto-select file or direct mode.
+
+  Container support:
+
+  kitty.should_direct_transmit()     Check if direct mode is needed.
+  kitty.set_direct_transmit({bool})  Force direct transmit on/off.
+
+  Image placement:
+
+  kitty.place({id}, ...)             Place image at screen position.
+  kitty.place_crop({id}, ...)        Place cropped region (zoom/pan).
+  kitty.delete({id})                 Delete image and placements.
+  kitty.delete_placements({id})      Delete placements only (keep data).
+  kitty.delete_visible()             Delete all visible placements.
+
+  Utilities:
+
+  kitty.sync_start() / sync_end()    Synchronized update block.
+  kitty.cell_aspect()                Get cell height/width ratio.
+  kitty.calc_display_rows(...)       Calculate display height in rows.
+  kitty.next_id()                    Allocate unique image ID.
+
+PNG header: `require("luapng.png")`
+
+  png.read_header({path})          Read PNG dimensions (24 bytes only).
+  png.read({path})                 Read full PNG file with dimensions.
+
+==============================================================================
+ vim:tw=78:ts=8:ft=help:norl:
