@@ -154,7 +154,7 @@ function M.transmit_direct(id, png_data)
       first = false
     else
       tty_write(string.format(
-        "\x1b_Gm=%d;%s\x1b\\",
+        "\x1b_Gm=%d,q=2;%s\x1b\\",
         more, chunk
       ))
     end
