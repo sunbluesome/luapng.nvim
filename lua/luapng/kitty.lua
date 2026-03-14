@@ -95,6 +95,13 @@ function M.terminal()
   return terminal
 end
 
+--- Return whether the TTY stdout handle is available for writing.
+--- Returns false if uv.new_tty(1) failed (e.g. fd=1 is not a real TTY).
+---@return boolean
+function M.is_tty_available()
+  return stdout ~= nil
+end
+
 --- Begin synchronized update (prevents flicker during cursor move + render).
 function M.sync_start()
   tty_write("\x1b[?2026h")
